@@ -1027,8 +1027,9 @@ if no value is provided we assume pkcs-1.5</p>
 countersigns this node’s <code class="docutils literal notranslate"><span class="pre">value</span></code> using a timestamp authority key
 independent of the image signing key. Each signature node carries its
 own token. The property is added after signing and must not alter the
-part of the string table covered by the signature. A verifier that does not implement the checks below
-ignores it. See <a class="reference internal" href="#document-chapter7-security#chapter-security"><span class="std std-ref">Security</span></a> for the verification procedure.</p>
+part of the string table covered by the signature. A verifier that
+does not implement the checks below ignores it. See
+<a class="reference internal" href="#document-chapter7-security#chapter-security"><span class="std std-ref">Security</span></a> for the verification procedure.</p>
 </dd>
 </dl>
 </section>
@@ -1759,8 +1760,9 @@ if no value is provided we assume pkcs-1.5</p>
 countersigns this node’s <code class="docutils literal notranslate"><span class="pre">value</span></code> using a timestamp authority key
 independent of the image signing key. Each signature node carries its
 own token. The property is added after signing and must not alter the
-part of the string table covered by the signature. A verifier that does not implement the checks below
-ignores it. See <a class="reference internal" href="#document-chapter7-security#chapter-security"><span class="std std-ref">Security</span></a> for the verification procedure.</p>
+part of the string table covered by the signature. A verifier that
+does not implement the checks below ignores it. See
+<a class="reference internal" href="#document-chapter7-security#chapter-security"><span class="std std-ref">Security</span></a> for the verification procedure.</p>
 </dd>
 </dl>
 </section>
@@ -2268,9 +2270,9 @@ described in <a class="reference internal" href="#document-chapter6-usage#verity
 kernel’s dm-verity target at mount time.</p>
 </li>
 </ol>
-<p>If any step fails, the configuration must be rejected. Where the signing
-key has an associated validity window, a verifier performs one additional
-check; see <a class="reference internal" href="#temporal-proof-via-rfc-3161-countersignature">Temporal proof via RFC 3161 countersignature</a> below.</p>
+<p>If any step fails, the configuration must be rejected. When the
+bootloader enforces timestamp verification, a verifier performs additional
+checks; see <a class="reference internal" href="#temporal-proof-via-rfc-3161-countersignature">Temporal proof via RFC 3161 countersignature</a> below.</p>
 </section>
 </section>
 <section id="temporal-proof-via-rfc-3161-countersignature">
@@ -2288,21 +2290,23 @@ a role distinct from the image signer: RFC 3161 section 2.3 requires the
 key behind it to belong to a certificate carrying the <code class="docutils literal notranslate"><span class="pre">id-kp-timeStamping</span></code>
 Extended Key Usage, marked critical, and used for no other purpose, so a
 timestamp authority key can never also be a valid image-signing key.</p>
-<p>A verifier’s key store associates a validity window with a signing key
-using two properties in the key node, <code class="docutils literal notranslate"><span class="pre">not-before</span></code> and <code class="docutils literal notranslate"><span class="pre">not-after</span></code>,
-each a 64-bit UNIX time. The window is held only in the bootloader’s key
-store and is never carried in the FIT. The only time value read from the
-image is <code class="docutils literal notranslate"><span class="pre">TSTInfo.genTime</span></code>, covered by the token signature. The key node format should first be added to this
-specification in a separate change; these properties extend it. The token
-itself remains a CMS <a class="reference internal" href="#document-references#rfc5652" id="id2"><span>[RFC5652]</span></a> <code class="docutils literal notranslate"><span class="pre">SignedData</span></code> structure.</p>
-<p>When a signing key has a validity window, a verifier performs the following
-checks in addition to <a class="reference internal" href="#verification-procedure">Verification procedure</a>:</p>
+<p>When the bootloader enforces timestamp verification, its key store must
+associate a validity window with each signing key, given by two properties
+associated with the key in the key store, <code class="docutils literal notranslate"><span class="pre">not-before</span></code> and
+<code class="docutils literal notranslate"><span class="pre">not-after</span></code>, each a 64-bit UNIX time. How the key store is provisioned
+is out of scope of this specification.
+The window is held only in the bootloader’s key store and is never carried
+in the FIT. The only time value read from the image is
+<code class="docutils literal notranslate"><span class="pre">TSTInfo.genTime</span></code>, covered by the token signature. The token itself
+remains a CMS <a class="reference internal" href="#document-references#rfc5652" id="id2"><span>[RFC5652]</span></a> <code class="docutils literal notranslate"><span class="pre">SignedData</span></code> structure.</p>
+<p>When the bootloader enforces timestamp verification, a verifier performs
+the following checks in addition to <a class="reference internal" href="#verification-procedure">Verification procedure</a>:</p>
 <ol class="arabic simple">
 <li><p>The signature node shall carry a <code class="docutils literal notranslate"><span class="pre">timestamp-auth-token</span></code>. As with the
 signature itself, enforcement is a bootloader policy, not a property of
 the image: if the bootloader enforces the check and the FIT supplies no
-token, boot fails with “missing token”. Keys without a validity window,
-and verifiers that predate this feature, are unaffected.</p></li>
+token, boot fails with “missing token”. Verifiers that predate this
+feature are unaffected.</p></li>
 <li><p>Parse <code class="docutils literal notranslate"><span class="pre">timestamp-auth-token</span></code> as a CMS <a class="reference internal" href="#document-references#rfc5652" id="id3"><span>[RFC5652]</span></a> <code class="docutils literal notranslate"><span class="pre">SignedData</span></code>
 structure and verify that <code class="docutils literal notranslate"><span class="pre">TSTInfo.messageImprint</span></code> matches <code class="docutils literal notranslate"><span class="pre">value</span></code>
 hashed with the algorithm named in <code class="docutils literal notranslate"><span class="pre">messageImprint.hashAlgorithm</span></code>.
@@ -2319,6 +2323,11 @@ window.</p></li>
 the key ended: images stamped inside the window keep verifying; images
 produced with the key afterwards do not. The <code class="docutils literal notranslate"><span class="pre">not-before</span></code> bound
 similarly rejects a token backdated to before the key existed.</p>
+<p>An attacker holding a compromised key can still produce accepted images
+until the key store is updated with the new <code class="docutils literal notranslate"><span class="pre">not-after</span></code>; this window is
+unavoidable. Once the compromise is known, <code class="docutils literal notranslate"><span class="pre">not-after</span></code> is set to just
+before it and the updated key store is delivered with the next bootloader
+update.</p>
 <section id="example">
 <h4><span class="section-number">7.3.1. </span>Example<a class="headerlink" href="#example" title="Link to this heading">¶</a></h4>
 <div class="highlight-devicetree notranslate"><div class="highlight"><pre><span></span><span class="nf">signature</span><span class="cm"> </span><span class="p">{</span>
